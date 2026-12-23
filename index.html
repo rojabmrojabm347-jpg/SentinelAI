@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SentinelAI — Message Risk Analysis</title>
+  <style>
+    :root { color-scheme: dark; font-family: Inter, system-ui, Arial, sans-serif; }
+    body { margin: 0; background: #09111f; color: #edf3ff; }
+    main { max-width: 900px; margin: 40px auto; padding: 24px; }
+    .panel { background: #111e31; border: 1px solid #263953; border-radius: 18px; padding: 24px; }
+    h1 { margin-bottom: 6px; } .muted { color: #a9b8ce; }
+    textarea { width: 100%; min-height: 150px; box-sizing: border-box; margin: 14px 0; padding: 14px; border-radius: 10px; border: 1px solid #405675; background: #0a1526; color: white; font: inherit; }
+    select, button { padding: 11px 14px; border-radius: 9px; border: 1px solid #405675; font: inherit; }
+    select { background: #0a1526; color: white; } button { background: #2463eb; color: white; cursor: pointer; font-weight: 700; }
+    button:disabled { opacity: .6; cursor: wait; }
+    .row { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+    #result { margin-top: 20px; display: none; }
+    .risk { font-size: 1.3rem; font-weight: 800; }
+    li { margin: 9px 0; line-height: 1.45; }
+    .notice { border-left: 4px solid #e5a93d; padding: 10px 14px; background: #282316; border-radius: 6px; }
+    footer { margin-top: 18px; font-size: .9rem; color: #a9b8ce; }
+  </style>
+</head>
+<body>
+<main>
+  <div class="panel">
+    <h1>🛡️ SentinelAI</h1>
+    <p class="muted">Educational suspicious-message analysis prototype</p>
+    <label for="message">Paste message text (do not include passwords, OTPs, or private information)</label>
+    <textarea id="message" maxlength="5000" placeholder="Paste a suspicious message here..."></textarea>
+    <div class="row">
+      <label for="language">Language:</label>
+      <select id="language">
+        <option value="en">English (baseline)</option>
+        <option value="kn">Kannada (not validated in baseline)</option>
+        <option value="hi">Hindi (not validated in baseline)</option>
+      </select>
+      <button id="analyse">Analyse message</button>
+    </div>
+    <section id="result" aria-live="polite">
+      <h2>Analysis result</h2>
+      <p id="risk" class="risk"></p>
+      <p id="category"></p>
+      <h3>Indicators</h3><ul id="indicators"></ul>
+      <h3>Safer next steps</h3><ul id="actions"></ul>
+      <h3>Limitations</h3><ul id="limitations"></ul>
+      <p class="muted" id="detector"></p>
+    </section>
+    <footer class="notice">A Low risk result does not mean a message is safe. This starter uses simple English text patterns and does not scan links or attachments.</footer>
+  </div>
+</main>
+<script>
+const button = document.getElementById("analyse");
+button.addEventListener("click", async () => {
+  const message = document.getElementById("message").value.trim();
+  if (message.length < 3) { alert("Please enter at least 3 characters."); return; }
+  button.disabled = true;
+  button.textContent = "Analysing...";
+  try {
+    const response = await fetch("/analyze", {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({message, language: document.getElementById("language").value})
+    });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.detail || "Request failed");
+    document.getElementById("result").style.display = "block";
+    document.getElementById("risk").textContent = "Risk level: " + data.risk_level;
+    document.getElementById("category").textContent = data.category;
+    const fill = (id, items, render) => {
+      const ul = document.getElementById(id); ul.replaceChildren();
+      items.forEach(item => { const li = document.createElement("li"); li.textContent = render(item); ul.appendChild(li); });
+    };
+    fill("indicators", data.indicators, x => x.name + ": " + x.explanation);
+    fill("actions", data.safe_actions, x => x);
+    fill("limitations", data.limitations, x => x);
+    document.getElementById("detector").textContent = "Detector: " + data.detector;
+  } catch (error) {
+    alert("Could not analyse: " + error.message);
+  } finally {
+    button.disabled = false;
+    button.textContent = "Analyse message";
+  }
+});
+</script>
+</body>
+</html>
